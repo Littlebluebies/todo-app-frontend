@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { createTodo, listTodos, removeTodo, updateTodo, type Todo } from './api'
 import TodoItem from './TodoItem'
 
@@ -8,6 +8,7 @@ export default function App() {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [title, setTitle] = useState('')
+  const inputRef = useRef<HTMLInputElement>(null)
 
   // State is only set in the callbacks, after the request has finished.
   function fetchTodos() {
@@ -27,7 +28,7 @@ export default function App() {
     fetchTodos()
   }, [])
 
-  function retry() {
+  function reload() {
     setLoading(true)
     setError(null)
     fetchTodos()
@@ -62,80 +63,110 @@ export default function App() {
     })
   }
 
-  const left = todos.filter((t) => !t.completed).length
+  const done = todos.filter((t) => t.completed).length
+  const left = todos.length - done
 
   return (
-    <main className="min-h-screen bg-slate-100 px-4 py-10 sm:py-16">
-      <div className="mx-auto max-w-xl overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-slate-200">
-        <header className="flex items-baseline justify-between px-4 pt-6 pb-4 sm:px-6">
-          <h1 className="text-2xl font-semibold text-slate-900">My Todos</h1>
-          {todos.length > 0 && (
-            <p className="text-sm text-slate-500">{left === 0 ? 'All done 🎉' : `${left} left`}</p>
-          )}
-        </header>
+    <main className="min-h-screen px-0 sm:px-4 sm:py-14">
+      {/* The sheet: ruled paper with a pink margin line. Every row below sits on one ruled line. */}
+      <div className="relative mx-auto flex min-h-screen max-w-[620px] flex-col bg-paper pb-6 sm:min-h-[680px] sm:rounded-md sm:shadow-[0_1px_0_#d6dbeb,0_22px_44px_-22px_rgba(42,40,56,0.35)]">
+        <div aria-hidden="true" className="absolute inset-y-0 left-10 w-0.5 bg-margin sm:left-16" />
+        <div aria-hidden="true" className="absolute top-28 left-[22px] hidden flex-col gap-44 sm:flex">
+          <span className="size-[18px] rounded-full bg-desk shadow-[inset_0_1px_2px_rgba(42,40,56,0.18)]" />
+          <span className="size-[18px] rounded-full bg-desk shadow-[inset_0_1px_2px_rgba(42,40,56,0.18)]" />
+          <span className="size-[18px] rounded-full bg-desk shadow-[inset_0_1px_2px_rgba(42,40,56,0.18)]" />
+        </div>
 
-        <form onSubmit={handleAdd} className="flex gap-2 px-4 pb-4 sm:px-6">
-          <label htmlFor="new-todo" className="sr-only">
-            New todo
-          </label>
-          <input
-            id="new-todo"
-            value={title}
-            onChange={(e) => setTitle(e.target.value)}
-            placeholder="Add a new todo..."
-            maxLength={255}
-            className="min-w-0 flex-1 rounded-lg border border-slate-300 px-3 py-2 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/30"
-          />
-          <button
-            type="submit"
-            disabled={!title.trim() || busy}
-            aria-label="Add todo"
-            className="rounded-lg bg-indigo-600 px-4 text-xl font-medium text-white transition hover:bg-indigo-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2 disabled:bg-slate-300"
-          >
-            +
-          </button>
-        </form>
-
-        {error && (
-          <div role="alert" className="mx-4 mb-4 flex items-center justify-between gap-3 rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700 ring-1 ring-red-200 sm:mx-6">
-            <span>{error}</span>
-            <button
-              type="button"
-              onClick={retry}
-              className="shrink-0 rounded-md bg-red-600 px-3 py-1 font-medium text-white hover:bg-red-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500 focus-visible:ring-offset-2"
-            >
-              Retry
-            </button>
-          </div>
-        )}
-
-        {loading ? (
-          <p className="border-t border-slate-100 px-6 py-10 text-center text-slate-500">Loading...</p>
-        ) : todos.length === 0 ? (
-          !error && (
-            <p className="border-t border-slate-100 px-6 py-10 text-center text-slate-500">
-              No todos yet. Add your first one above.
+        <div className="flex flex-1 flex-col pr-4 pl-14 sm:pr-10 sm:pl-[88px]">
+          <header className="pt-9 sm:pt-11">
+            <h1 className="font-hand text-[3.25rem] leading-none sm:text-[3.5rem]">today's list</h1>
+            <p className="flex h-12 items-center border-b border-rule text-base font-bold text-ink-soft" aria-live="polite">
+              {loading ? (
+                'opening your notes…'
+              ) : todos.length === 0 ? (
+                'a fresh page'
+              ) : left === 0 ? (
+                <span className="bg-lemon px-1.5 text-ink">all done, go touch grass</span>
+              ) : (
+                <>
+                  <span className="bg-lemon px-1.5 text-ink">{left} left</span>
+                  <span className="px-2">·</span>
+                  {done} done
+                </>
+              )}
             </p>
-          )
-        ) : (
-          <ul className="divide-y divide-slate-100 border-t border-slate-100">
-            {todos.map((todo) => (
-              <TodoItem
-                key={todo.id}
-                todo={todo}
-                busy={busy}
-                onToggle={() => run(async () => replace(await updateTodo(todo.id, { completed: !todo.completed })))}
-                onRename={(newTitle) => run(async () => replace(await updateTodo(todo.id, { title: newTitle })))}
-                onDelete={() =>
-                  run(async () => {
-                    await removeTodo(todo.id)
-                    setTodos((prev) => prev.filter((t) => t.id !== todo.id))
-                  })
-                }
-              />
-            ))}
-          </ul>
-        )}
+          </header>
+
+          <form onSubmit={handleAdd} className="flex min-h-14 items-center gap-3 border-b border-rule">
+            <label htmlFor="new-todo" className="sr-only">
+              New todo
+            </label>
+            <input
+              id="new-todo"
+              ref={inputRef}
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              placeholder="write a new todo…"
+              maxLength={255}
+              autoComplete="off"
+              className="h-11 min-w-0 flex-1 bg-transparent text-base font-bold placeholder:font-semibold placeholder:text-ink-soft focus:outline-none"
+            />
+            <button
+              type="submit"
+              disabled={!title.trim() || busy || loading}
+              className="h-11 shrink-0 rounded-full bg-ink px-5 text-base font-extrabold text-paper transition-[transform,opacity] duration-150 ease-out hover:-translate-y-px active:translate-y-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:translate-y-0 disabled:cursor-not-allowed disabled:opacity-30"
+            >
+              add
+            </button>
+          </form>
+
+          {error && (
+            <div role="alert" className="mt-3 flex items-center gap-3 rounded-lg bg-peach py-2 pr-2 pl-4 text-sm font-bold text-[#8a2a1f]">
+              <span className="flex-1">{error}</span>
+              <button
+                type="button"
+                onClick={reload}
+                className="h-11 shrink-0 rounded-full bg-ink px-4 font-extrabold text-paper focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+              >
+                reload list
+              </button>
+            </div>
+          )}
+
+          {loading ? (
+            <p className="flex min-h-14 items-center border-b border-rule font-bold text-ink-soft">loading…</p>
+          ) : todos.length === 0 ? (
+            !error && (
+              <div className="py-10 text-center">
+                <p className="font-hand text-4xl leading-tight">nothing here yet</p>
+                <p className="mt-1 font-bold text-ink-soft">write your first todo on the line above</p>
+              </div>
+            )
+          ) : (
+            <ul>
+              {todos.map((todo) => (
+                <TodoItem
+                  key={todo.id}
+                  todo={todo}
+                  busy={busy}
+                  onToggle={() => run(async () => replace(await updateTodo(todo.id, { completed: !todo.completed })))}
+                  onRename={(newTitle) => run(async () => replace(await updateTodo(todo.id, { title: newTitle })))}
+                  onDelete={() =>
+                    run(async () => {
+                      await removeTodo(todo.id)
+                      setTodos((prev) => prev.filter((t) => t.id !== todo.id))
+                      // The focused delete button is gone, so hand focus back to the add field.
+                      inputRef.current?.focus()
+                    })
+                  }
+                />
+              ))}
+            </ul>
+          )}
+
+          {/* Blank ruled lines fill the rest of the sheet. */}
+          <div aria-hidden="true" className="min-h-28 flex-1 bg-[repeating-linear-gradient(transparent_0_55px,var(--color-rule)_55px_56px)]" />
+        </div>
       </div>
     </main>
   )
@@ -143,6 +174,6 @@ export default function App() {
 
 function errorMessage(e: unknown) {
   // fetch throws a TypeError when it cannot reach the server at all.
-  if (e instanceof TypeError) return 'Cannot reach the server. Is the API running?'
+  if (e instanceof TypeError) return "Can't reach the server. Is the API running?"
   return e instanceof Error ? e.message : 'Something went wrong'
 }
