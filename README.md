@@ -10,8 +10,6 @@ A todo list web app: add, tick off, rename and delete todos. Every change is sav
 |---|---|
 | ![Todo list on desktop](docs/desktop.png) | ![Todo list on a phone screen](docs/mobile.png) |
 
-**Video walkthrough:** _TODO: add link_
-
 ## Features
 
 - Add a todo, tick it off (and untick it), rename it, delete it
@@ -84,7 +82,7 @@ src/
 | Problem | Fix |
 |---|---|
 | Error bar: "Can't reach the server. Is the API running?" | Start the backend (`npm run dev` in `todo-app-backend`), then press **reload list**. |
-| Red bar: "Internal server error" | The API is up but the database is not. In `todo-app-backend` run `docker compose up -d --wait`. |
+| Error bar: "Internal server error" | The API is up but the database is not. In `todo-app-backend` run `docker compose up -d --wait`. |
 | CORS error in the browser console | The app is not on `http://localhost:5173`. Free port 5173 and restart `npm run dev`. |
 
 ## How I used AI in this project
